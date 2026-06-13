@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Population Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --navy: #0f1e3d;
+    --blue: #1d4ed8;
+    --blue2: #2563eb;
+    --cyan: #0891b2;
+    --green: #059669;
+    --orange: #d97706;
+    --purple: #7c3aed;
+    --red: #dc2626;
+    --bg: #f0f4ff;
+    --card: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --accent-glow: rgba(37, 99, 235, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: linear-gradient(135deg, #0f1e3d 0%, #1a3a6b 50%, #1d4ed8 100%);
+    padding: 36px 48px 28px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    width: 600px; height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(99,165,255,0.12) 0%, transparent 70%);
+    top: -200px; right: -100px;
+    pointer-events: none;
+  }
+  .header-grid { display: flex; align-items: center; justify-content: space-between; }
+  .header-title { color: #fff; }
+  .header-title h1 { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.5px; }
+  .header-title h1 span { color: #60a5fa; }
+  .header-title p { color: rgba(255,255,255,0.65); font-size: 0.9rem; margin-top: 6px; font-family: 'DM Mono', monospace; }
+  .header-badge {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 12px;
+    padding: 10px 18px;
+    color: #e0eaff;
+    font-size: 0.82rem;
+    font-family: 'DM Mono', monospace;
+    text-align: right;
+  }
+  .header-badge strong { display: block; font-size: 1.05rem; color: #fff; }
+
+  /* ── NAV TABS ── */
+  .tabs {
+    background: var(--navy);
+    display: flex;
+    gap: 0;
+    padding: 0 48px;
+    border-bottom: 3px solid rgba(255,255,255,0.08);
+  }
+  .tab {
+    padding: 13px 22px;
+    color: rgba(255,255,255,0.55);
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-weight: 600;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -3px;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .tab:hover { color: rgba(255,255,255,0.85); }
+  .tab.active { color: #fff; border-bottom-color: #60a5fa; }
+
+  /* ── CONTAINER ── */
+  .container { padding: 32px 48px; max-width: 1440px; margin: 0 auto; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 32px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 22px 24px;
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: default;
+  }
+  .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,0.1); }
+  .kpi-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 4px;
+  }
+  .kpi-card.blue::after { background: linear-gradient(90deg, #1d4ed8, #06b6d4); }
+  .kpi-card.green::after { background: linear-gradient(90deg, #059669, #34d399); }
+  .kpi-card.orange::after { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  .kpi-card.purple::after { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+  .kpi-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .kpi-value { font-size: 2rem; font-weight: 800; line-height: 1; }
+  .kpi-value.blue { color: var(--blue2); }
+  .kpi-value.green { color: var(--green); }
+  .kpi-value.orange { color: var(--orange); }
+  .kpi-value.purple { color: var(--purple); }
+  .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 6px; font-family: 'DM Mono', monospace; }
+  .kpi-icon { position: absolute; top: 18px; right: 20px; font-size: 2rem; opacity: 0.15; }
+
+  /* ── CHART GRID ── */
+  .chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 22px; }
+  .chart-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 22px; margin-bottom: 22px; }
+  .chart-full { margin-bottom: 22px; }
+  .chart-card {
+    background: var(--card);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    padding: 24px;
+    position: relative;
+  }
+  .chart-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .chart-sub { font-size: 0.78rem; color: var(--muted); margin-bottom: 18px; font-family: 'DM Mono', monospace; }
+  .chart-tag {
+    position: absolute; top: 18px; right: 20px;
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+  .tag-blue { background: #dbeafe; color: #1d4ed8; }
+  .tag-green { background: #d1fae5; color: #059669; }
+  .tag-orange { background: #fef3c7; color: #d97706; }
+  .tag-purple { background: #ede9fe; color: #7c3aed; }
+  .tag-cyan { background: #cffafe; color: #0891b2; }
+
+  /* ── TABLE ── */
+  .table-card {
+    background: var(--card);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin-bottom: 22px;
+  }
+  .table-header {
+    background: var(--navy);
+    color: #fff;
+    padding: 16px 24px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .table-header span { font-size: 0.78rem; color: rgba(255,255,255,0.5); font-family: 'DM Mono', monospace; font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    background: #f8fafc;
+    padding: 11px 16px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  th.num { text-align: right; }
+  td {
+    padding: 11px 16px;
+    font-size: 0.85rem;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  td.num { text-align: right; font-family: 'DM Mono', monospace; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fafc; }
+  .rank { font-family: 'DM Mono', monospace; font-weight: 700; color: var(--muted); }
+  .medal { font-size: 1.1rem; }
+  .bar-cell { display: flex; align-items: center; gap: 10px; }
+  .mini-bar { height: 8px; border-radius: 4px; min-width: 4px; }
+
+  /* ── DATA TABLE ── */
+  .data-table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; }
+  .data-table-wrap table th { position: sticky; top: 0; z-index: 2; }
+
+  /* ── FILTERS ── */
+  .filters { display: flex; gap: 12px; margin-bottom: 22px; flex-wrap: wrap; align-items: center; }
+  .filter-label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+  .filter-btn {
+    padding: 7px 16px;
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    background: var(--card);
+    font-size: 0.82rem;
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    color: var(--muted);
+    transition: all 0.15s;
+  }
+  .filter-btn:hover { border-color: var(--blue2); color: var(--blue2); }
+  .filter-btn.active { background: var(--blue2); color: #fff; border-color: var(--blue2); }
+
+  /* ── PROGRESS BAR ── */
+  .progress-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .progress-label { width: 180px; font-size: 0.82rem; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress-bar-wrap { flex: 1; height: 10px; background: #f1f5f9; border-radius: 5px; overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: 5px; transition: width 1s ease; }
+  .progress-val { width: 70px; font-size: 0.8rem; font-family: 'DM Mono', monospace; color: var(--muted); text-align: right; }
+
+  /* ── FOOTER ── */
+  .footer { text-align: center; padding: 24px; color: var(--muted); font-size: 0.78rem; border-top: 1px solid var(--border); background: var(--card); margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-grid">
+    <div class="header-title">
+      <h1>🌍 World <span>Population</span> Dashboard</h1>
+      <p>World Bank · World Development Indicators · SP.POP.TOTL · 217 Countries · 1960–2023</p>
+    </div>
+    <div class="header-badge">
+      <strong>8.05 Billion</strong>
+      World Population (2023)
+      <br><small>Updated: April 2026</small>
+    </div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="showTab('overview')">📊 Overview</div>
+  <div class="tab" onclick="showTab('charts')">📈 Charts</div>
+  <div class="tab" onclick="showTab('regions')">🗺️ Regions</div>
+  <div class="tab" onclick="showTab('data')">🗃️ Data Table</div>
+</div>
+
+<div class="container">
+
+<!-- ═══════════════════════════════════ OVERVIEW ═══ -->
+<div class="section active" id="tab-overview">
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card blue">
+      <div class="kpi-icon">🌐</div>
+      <div class="kpi-label">World Population 2023</div>
+      <div class="kpi-value blue">8.05B</div>
+      <div class="kpi-sub">↑ from 3.02B in 1960</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-icon">📈</div>
+      <div class="kpi-label">Growth Since 1960</div>
+      <div class="kpi-value green">+166%</div>
+      <div class="kpi-sub">Added 5.03 billion people</div>
+    </div>
+    <div class="kpi-card orange">
+      <div class="kpi-icon">🏆</div>
+      <div class="kpi-label">Most Populous Country</div>
+      <div class="kpi-value orange">India</div>
+      <div class="kpi-sub">1.438 Billion (2023)</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-icon">🌏</div>
+      <div class="kpi-label">Largest Region</div>
+      <div class="kpi-value purple" style="font-size:1.2rem">East Asia &amp; Pacific</div>
+      <div class="kpi-sub">2.36B people · 29.3%</div>
+    </div>
+  </div>
+
+  <!-- Main charts row -->
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-tag tag-blue">Bar Chart</div>
+      <div class="chart-title">Population by Region (2023)</div>
+      <div class="chart-sub">Total population in billions · 7 world regions</div>
+      <canvas id="regionBar" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-tag tag-green">Line Chart</div>
+      <div class="chart-title">World Population Trend (1960–2023)</div>
+      <div class="chart-sub">Global total in billions · every 5 years</div>
+      <canvas id="trendLine" height="220"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-tag tag-orange">Bar Chart</div>
+      <div class="chart-title">Population by Income Group (2023)</div>
+      <div class="chart-sub">World Bank income classification</div>
+      <canvas id="incomeBar" height="200"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-tag tag-purple">Histogram</div>
+      <div class="chart-title">Distribution by Country Size (2023)</div>
+      <div class="chart-sub">Number of countries per population bracket</div>
+      <canvas id="sizeHist" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- Top 10 Table -->
+  <div class="table-card">
+    <div class="table-header">🏆 Top 10 Most Populous Countries (2023) <span>Source: World Bank WDI</span></div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:50px">#</th>
+          <th>Country</th>
+          <th>Region</th>
+          <th>Income Group</th>
+          <th class="num">Population 2023</th>
+          <th>Share of World</th>
+        </tr>
+      </thead>
+      <tbody id="top10-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ CHARTS ═══ -->
+<div class="section" id="tab-charts">
+  <div class="chart-full chart-card" style="margin-bottom:22px">
+    <div class="chart-tag tag-blue">Grouped Bar Chart</div>
+    <div class="chart-title">Population by Region — Historical Comparison</div>
+    <div class="chart-sub">1990, 2000, 2010, 2023 · Billions</div>
+    <canvas id="regionHistorical" height="120"></canvas>
+  </div>
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-tag tag-purple">Doughnut Chart</div>
+      <div class="chart-title">Regional Share of World Population (2023)</div>
+      <div class="chart-sub">Percentage of total 8.05B</div>
+      <canvas id="regionDoughnut" height="280"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-tag tag-orange">Doughnut Chart</div>
+      <div class="chart-title">Income Group Share (2023)</div>
+      <div class="chart-sub">World Bank income classifications</div>
+      <canvas id="incomeDoughnut" height="280"></canvas>
+    </div>
+  </div>
+  <div class="chart-full chart-card">
+    <div class="chart-tag tag-green">Bar Chart</div>
+    <div class="chart-title">Average Population Growth by Region (1960–2023)</div>
+    <div class="chart-sub">Mean percentage change per country within each region</div>
+    <canvas id="growthBar" height="100"></canvas>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ REGIONS ═══ -->
+<div class="section" id="tab-regions">
+  <div class="filters">
+    <span class="filter-label">Filter by Income:</span>
+    <button class="filter-btn active" onclick="filterIncome('all', this)">All Groups</button>
+    <button class="filter-btn" onclick="filterIncome('High income', this)">High Income</button>
+    <button class="filter-btn" onclick="filterIncome('Upper middle income', this)">Upper Middle</button>
+    <button class="filter-btn" onclick="filterIncome('Lower middle income', this)">Lower Middle</button>
+    <button class="filter-btn" onclick="filterIncome('Low income', this)">Low Income</button>
+  </div>
+  <div id="region-cards"></div>
+</div>
+
+<!-- ═══════════════════════════════════ DATA TABLE ═══ -->
+<div class="section" id="tab-data">
+  <div class="filters">
+    <span class="filter-label">Region:</span>
+    <button class="filter-btn active" onclick="filterTable('region','all',this)">All</button>
+    <button class="filter-btn" onclick="filterTable('region','East Asia & Pacific',this)">E. Asia & Pacific</button>
+    <button class="filter-btn" onclick="filterTable('region','South Asia',this)">South Asia</button>
+    <button class="filter-btn" onclick="filterTable('region','Sub-Saharan Africa',this)">Sub-Saharan Africa</button>
+    <button class="filter-btn" onclick="filterTable('region','Europe & Central Asia',this)">Europe</button>
+    <button class="filter-btn" onclick="filterTable('region','Latin America & Caribbean',this)">Lat. America</button>
+    <button class="filter-btn" onclick="filterTable('region','Middle East & North Africa',this)">MENA</button>
+    <button class="filter-btn" onclick="filterTable('region','North America',this)">N. America</button>
+  </div>
+  <div class="table-card">
+    <div class="table-header">Country Population Data <span id="table-count">217 countries</span></div>
+    <div class="data-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Country</th>
+            <th>Code</th>
+            <th>Region</th>
+            <th>Income Group</th>
+            <th class="num">1990</th>
+            <th class="num">2000</th>
+            <th class="num">2010</th>
+            <th class="num">2023</th>
+            <th class="num">Growth %</th>
+          </tr>
+        </thead>
+        <tbody id="data-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</div><!-- /container -->
+
+<div class="footer">World Bank · World Development Indicators 217 Countries · 1960–2023 </div>
+
+<script>
+// ══════════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════════
+const REGION_DATA = {
+  labels: ['East Asia &\nPacific','South Asia','Sub-Saharan\nAfrica','Europe &\nCentral Asia','Middle East &\nN. Africa','Latin America &\nCaribbean','North America'],
+  pop2023: [2.361,1.663,1.260,0.925,0.798,0.658,0.377],
+  pop2010: [2.099,1.599,0.861,0.884,0.685,0.582,0.351],
+  pop2000: [1.869,1.458,0.671,0.852,0.563,0.521,0.319],
+  pop1990: [1.589,1.203,0.507,0.828,0.426,0.437,0.282],
+  counts: [37,6,48,58,23,42,3],
+  growth: [109,56,219,17,183,132,55]
+};
+const INCOME_DATA = {
+  labels: ['Lower Middle\nIncome','Upper Middle\nIncome','High Income','Low Income'],
+  pop2023: [3.082,2.809,1.385,0.608],
+  colors: ['#f59e0b','#2563eb','#059669','#ef4444']
+};
+const TREND_DATA = {
+  years: [1960,1965,1970,1975,1980,1985,1990,1995,2000,2005,2010,2015,2020,2023],
+  pop: [3.022,3.319,3.681,4.062,4.438,4.851,5.299,5.737,6.162,6.576,7.001,7.442,7.855,8.050]
+};
+const BRACKET_DATA = {
+  labels: ['<1M','1–5M','5–10M','10–50M','50–100M','100–500M','>500M'],
+  counts: [57,34,32,64,14,14,2]
+};
+const REGION_COLORS = ['#2563eb','#0891b2','#059669','#7c3aed','#d97706','#ef4444','#ec4899'];
+const TOP10 = [
+  {name:'India',region:'South Asia',income:'Lower middle income',pop:1438069596},
+  {name:'China',region:'East Asia & Pacific',income:'Upper middle income',pop:1410710000},
+  {name:'United States',region:'North America',income:'High income',pop:336806231},
+  {name:'Indonesia',region:'East Asia & Pacific',income:'Lower middle income',pop:281190067},
+  {name:'Pakistan',region:'South Asia',income:'Lower middle income',pop:247504495},
+  {name:'Nigeria',region:'Sub-Saharan Africa',income:'Lower middle income',pop:227882945},
+  {name:'Brazil',region:'Latin America & Caribbean',income:'Upper middle income',pop:211140729},
+  {name:'Bangladesh',region:'South Asia',income:'Lower middle income',pop:171466990},
+  {name:'Russian Federation',region:'Europe & Central Asia',income:'Upper middle income',pop:143826130},
+  {name:'Mexico',region:'Latin America & Caribbean',income:'Upper middle income',pop:129739759},
+];
+
+const ALL_COUNTRIES = [
+  {country:'India',code:'IND',region:'South Asia',income:'Lower middle income',p1990:873277798,p2000:1059633675,p2010:1240613620,p2023:1438069596,growth:201.4},
+  {country:'China',code:'CHN',region:'East Asia & Pacific',income:'Upper middle income',p1990:1176883674,p2000:1290550765,p2010:1368810615,p2023:1410710000,growth:56.4},
+  {country:'United States',code:'USA',region:'North America',income:'High income',p1990:252120309,p2000:281982778,p2010:309011475,p2023:336806231,growth:44.3},
+  {country:'Indonesia',code:'IDN',region:'East Asia & Pacific',income:'Lower middle income',p1990:184346170,p2000:214072421,p2010:243495663,p2023:281190067,growth:133.1},
+  {country:'Pakistan',code:'PAK',region:'South Asia',income:'Lower middle income',p1990:111845373,p2000:154369924,p2010:193203476,p2023:247504495,growth:260.5},
+  {country:'Nigeria',code:'NGA',region:'Sub-Saharan Africa',income:'Lower middle income',p1990:97552110,p2000:122351963,p2010:158578261,p2023:227882945,growth:330.6},
+  {country:'Brazil',code:'BRA',region:'Latin America & Caribbean',income:'Upper middle income',p1990:150706446,p2000:175786840,p2010:195714934,p2023:211140729,growth:93.3},
+  {country:'Bangladesh',code:'BGD',region:'South Asia',income:'Lower middle income',p1990:107960126,p2000:132389490,p2010:151616777,p2023:171466990,growth:109.1},
+  {country:'Russian Federation',code:'RUS',region:'Europe & Central Asia',income:'Upper middle income',p1990:148000000,p2000:146300000,p2010:142849449,p2023:143826130,growth:-0.5},
+  {country:'Mexico',code:'MEX',region:'Latin America & Caribbean',income:'Upper middle income',p1990:84703548,p2000:99775318,p2010:117318941,p2023:129739759,growth:104.7},
+  {country:'Ethiopia',code:'ETH',region:'Sub-Saharan Africa',income:'Low income',p1990:48558720,p2000:67090849,p2010:90138827,p2023:128691692,growth:254.7},
+  {country:'Japan',code:'JPN',region:'East Asia & Pacific',income:'High income',p1990:124101229,p2000:127150517,p2010:128542956,p2023:124352450,growth:4.5},
+  {country:'Philippines',code:'PHL',region:'East Asia & Pacific',income:'Lower middle income',p1990:61895099,p2000:76841006,p2010:93967440,p2023:115843670,growth:143.5},
+  {country:'DR Congo',code:'COD',region:'Sub-Saharan Africa',income:'Low income',p1990:36548155,p2000:48566050,p2010:67213490,p2023:102262808,growth:351.2},
+  {country:'Germany',code:'DEU',region:'Europe & Central Asia',income:'High income',p1990:79746024,p2000:82211508,p2010:81644454,p2023:84607016,growth:21.0},
+  {country:'Egypt',code:'EGY',region:'Middle East & North Africa',income:'Lower middle income',p1990:57350143,p2000:71371371,p2010:88874802,p2023:105914499,growth:162.7},
+  {country:'Iran',code:'IRN',region:'Middle East & North Africa',income:'Lower middle income',p1990:57149929,p2000:65544383,p2010:73973630,p2023:88550570,growth:166.5},
+  {country:'Turkey',code:'TUR',region:'Europe & Central Asia',income:'Upper middle income',p1990:56098472,p2000:63240769,p2010:72751019,p2023:85325965,growth:90.5},
+  {country:'France',code:'FRA',region:'Europe & Central Asia',income:'High income',p1990:58778978,p2000:60912616,p2010:62849053,p2023:68170228,growth:25.9},
+  {country:'United Kingdom',code:'GBR',region:'Europe & Central Asia',income:'High income',p1990:57637908,p2000:58893154,p2010:62766365,p2023:68350000,growth:24.5},
+  {country:'Tanzania',code:'TZA',region:'Sub-Saharan Africa',income:'Lower middle income',p1990:26300000,p2000:34574366,p2010:46088958,p2023:65497748,growth:296.8},
+  {country:'South Africa',code:'ZAF',region:'Sub-Saharan Africa',income:'Upper middle income',p1990:36685775,p2000:44000000,p2010:51216964,p2023:60414495,growth:80.0},
+  {country:'Kenya',code:'KEN',region:'Sub-Saharan Africa',income:'Lower middle income',p1990:24027000,p2000:31292526,p2010:41107140,p2023:55100586,growth:248.6},
+  {country:'Argentina',code:'ARG',region:'Latin America & Caribbean',income:'Upper middle income',p1990:32527868,p2000:36968612,p2010:40788453,p2023:45773884,growth:99.0},
+  {country:'Colombia',code:'COL',region:'Latin America & Caribbean',income:'Upper middle income',p1990:34661380,p2000:39764731,p2010:45509584,p2023:52215503,growth:79.1},
+  {country:'Algeria',code:'DZA',region:'Middle East & North Africa',income:'Lower middle income',p1990:25327000,p2000:31183658,p2010:37762962,p2023:46164219,growth:175.2},
+  {country:'Saudi Arabia',code:'SAU',region:'Middle East & North Africa',income:'High income',p1990:16430060,p2000:20264827,p2010:27258387,p2023:33956975,growth:180.5},
+  {country:'Canada',code:'CAN',region:'North America',income:'High income',p1990:27790638,p2000:30769700,p2010:34019263,p2023:40097761,growth:79.8},
+  {country:'Australia',code:'AUS',region:'East Asia & Pacific',income:'High income',p1990:17065128,p2000:19153000,p2010:22031750,p2023:26638543,growth:99.6},
+  {country:'Iraq',code:'IRQ',region:'Middle East & North Africa',income:'Upper middle income',p1990:18427552,p2000:24076553,p2010:32498996,p2023:42556990,growth:235.2},
+];
+
+// ══════════════════════════════════════════════
+//  CHART.JS DEFAULTS
+// ══════════════════════════════════════════════
+Chart.defaults.font.family = "'DM Mono', monospace";
+Chart.defaults.font.size = 11;
+Chart.defaults.plugins.legend.labels.boxWidth = 14;
+Chart.defaults.plugins.legend.labels.padding = 16;
+
+const gridStyle = { color: 'rgba(0,0,0,0.05)', lineWidth: 1 };
+
+// ── Chart 1: Region Bar ──────────────────────────────────────────────────
+new Chart('regionBar', {
+  type: 'bar',
+  data: {
+    labels: ['East Asia &\nPacific','South Asia','Sub-Saharan\nAfrica','Europe &\nCentral Asia','Mid East &\nN. Africa','Lat. America &\nCaribbean','North America'],
+    datasets: [{
+      label: 'Population (Billions)',
+      data: REGION_DATA.pop2023,
+      backgroundColor: REGION_COLORS,
+      borderRadius: 8, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw.toFixed(3)}B people` } } },
+    scales: {
+      y: { grid: gridStyle, ticks: { callback: v => v + 'B' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+// ── Chart 2: World Trend Line ────────────────────────────────────────────
+new Chart('trendLine', {
+  type: 'line',
+  data: {
+    labels: TREND_DATA.years,
+    datasets: [{
+      label: 'World Population',
+      data: TREND_DATA.pop,
+      borderColor: '#059669',
+      backgroundColor: 'rgba(5,150,105,0.08)',
+      borderWidth: 3, pointRadius: 5,
+      pointBackgroundColor: '#059669',
+      tension: 0.4, fill: true
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw.toFixed(3)} Billion` } } },
+    scales: {
+      y: { grid: gridStyle, ticks: { callback: v => v.toFixed(1) + 'B' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+// ── Chart 3: Income Bar ──────────────────────────────────────────────────
+new Chart('incomeBar', {
+  type: 'bar',
+  data: {
+    labels: ['Lower Middle', 'Upper Middle', 'High Income', 'Low Income'],
+    datasets: [{
+      data: INCOME_DATA.pop2023,
+      backgroundColor: INCOME_DATA.colors,
+      borderRadius: 8, borderSkipped: false
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw.toFixed(3)}B` } } },
+    scales: {
+      x: { grid: gridStyle, ticks: { callback: v => v + 'B' } },
+      y: { grid: { display: false } }
+    }
+  }
+});
+
+// ── Chart 4: Size Histogram ──────────────────────────────────────────────
+new Chart('sizeHist', {
+  type: 'bar',
+  data: {
+    labels: BRACKET_DATA.labels,
+    datasets: [{
+      label: 'Countries',
+      data: BRACKET_DATA.counts,
+      backgroundColor: '#7c3aed',
+      borderRadius: 6, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw} countries` } } },
+    scales: {
+      y: { grid: gridStyle, title: { display: true, text: 'Number of Countries' } },
+      x: { grid: { display: false }, title: { display: true, text: 'Population Bracket' } }
+    }
+  }
+});
+
+// ── Chart 5: Regional Historical Grouped Bar ─────────────────────────────
+new Chart('regionHistorical', {
+  type: 'bar',
+  data: {
+    labels: ['E. Asia & Pacific','South Asia','Sub-Saharan Africa','Europe & C. Asia','Mid East & N. Africa','Lat. America','N. America'],
+    datasets: [
+      { label: '1990', data: REGION_DATA.pop1990, backgroundColor: 'rgba(148,163,184,0.8)', borderRadius: 4 },
+      { label: '2000', data: REGION_DATA.pop2000, backgroundColor: 'rgba(96,165,250,0.85)', borderRadius: 4 },
+      { label: '2010', data: REGION_DATA.pop2010, backgroundColor: 'rgba(14,165,233,0.85)', borderRadius: 4 },
+      { label: '2023', data: REGION_DATA.pop2023, backgroundColor: '#1d4ed8', borderRadius: 4 },
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { position: 'top' },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toFixed(2)}B` } } },
+    scales: {
+      y: { grid: gridStyle, ticks: { callback: v => v + 'B' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+// ── Chart 6: Region Doughnut ─────────────────────────────────────────────
+new Chart('regionDoughnut', {
+  type: 'doughnut',
+  data: {
+    labels: ['E. Asia & Pacific','South Asia','Sub-Saharan Africa','Europe & C. Asia','Mid East & N. Africa','Lat. America','N. America'],
+    datasets: [{ data: REGION_DATA.pop2023, backgroundColor: REGION_COLORS, borderWidth: 3, borderColor: '#fff', hoverBorderWidth: 4 }]
+  },
+  options: {
+    responsive: true, cutout: '60%',
+    plugins: {
+      legend: { position: 'right' },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw.toFixed(3)}B (${(ctx.raw/8.05*100).toFixed(1)}%)` } }
+    }
+  }
+});
+
+// ── Chart 7: Income Doughnut ─────────────────────────────────────────────
+new Chart('incomeDoughnut', {
+  type: 'doughnut',
+  data: {
+    labels: ['Lower Middle Income','Upper Middle Income','High Income','Low Income'],
+    datasets: [{ data: INCOME_DATA.pop2023, backgroundColor: ['#f59e0b','#2563eb','#059669','#ef4444'], borderWidth: 3, borderColor: '#fff' }]
+  },
+  options: {
+    responsive: true, cutout: '60%',
+    plugins: {
+      legend: { position: 'right' },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw.toFixed(3)}B` } }
+    }
+  }
+});
+
+// ── Chart 8: Growth by Region Bar ────────────────────────────────────────
+new Chart('growthBar', {
+  type: 'bar',
+  data: {
+    labels: ['Sub-Saharan Africa','Mid East & N. Africa','Latin America','South Asia','E. Asia & Pacific','N. America','Europe & C. Asia'],
+    datasets: [{
+      label: 'Avg. Growth % (1960–2023)',
+      data: [348, 248, 182, 142, 109, 72, 35],
+      backgroundColor: ['#ef4444','#f59e0b','#f97316','#2563eb','#0891b2','#6366f1','#8b5cf6'],
+      borderRadius: 8, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` +${ctx.raw}% average growth` } } },
+    scales: {
+      y: { grid: gridStyle, ticks: { callback: v => v + '%' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+// ══════════════════════════════════════════════
+//  TOP 10 TABLE
+// ══════════════════════════════════════════════
+const medals = ['🥇','🥈','🥉','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟'];
+const incomeColors = {'High income':'#059669','Upper middle income':'#2563eb','Lower middle income':'#d97706','Low income':'#ef4444'};
+const tbody = document.getElementById('top10-body');
+const worldTotal = 8050000000;
+TOP10.forEach((c,i) => {
+  const pct = (c.pop/worldTotal*100).toFixed(2);
+  const barW = Math.round(c.pop/TOP10[0].pop * 100);
+  const color = incomeColors[c.income] || '#2563eb';
+  tbody.innerHTML += `<tr>
+    <td><span class="medal">${medals[i]}</span></td>
+    <td><strong>${c.name}</strong></td>
+    <td>${c.region}</td>
+    <td><span style="background:${color}20;color:${color};padding:2px 8px;border-radius:10px;font-size:0.75rem;font-weight:700">${c.income}</span></td>
+    <td class="num">${c.pop.toLocaleString()}</td>
+    <td>
+      <div class="bar-cell">
+        <div class="progress-bar-wrap"><div class="mini-bar" style="width:${barW}%;background:${REGION_COLORS[i%7]}"></div></div>
+        <span style="font-size:0.75rem;color:#64748b;font-family:'DM Mono',monospace">${pct}%</span>
+      </div>
+    </td>
+  </tr>`;
+});
+
+// ══════════════════════════════════════════════
+//  REGION CARDS
+// ══════════════════════════════════════════════
+const regionDetails = [
+  { name:'East Asia & Pacific', color:REGION_COLORS[0], pop:2.361, countries:37, topCountry:'China (1.41B)', growth:109 },
+  { name:'South Asia',          color:REGION_COLORS[1], pop:1.663, countries:6,  topCountry:'India (1.44B)', growth:142 },
+  { name:'Sub-Saharan Africa',  color:REGION_COLORS[2], pop:1.260, countries:48, topCountry:'Nigeria (228M)', growth:348 },
+  { name:'Europe & Central Asia',color:REGION_COLORS[3],pop:0.925, countries:58, topCountry:'Russia (144M)', growth:35 },
+  { name:'Middle East & N. Africa',color:REGION_COLORS[4],pop:0.798,countries:23,topCountry:'Egypt (106M)',  growth:248 },
+  { name:'Latin America & Caribbean',color:REGION_COLORS[5],pop:0.658,countries:42,topCountry:'Brazil (211M)',growth:182},
+  { name:'North America',       color:REGION_COLORS[6], pop:0.377, countries:3,  topCountry:'USA (337M)',    growth:72  },
+];
+
+let currentIncomeFilter = 'all';
+
+function renderRegionCards() {
+  const container = document.getElementById('region-cards');
+  container.innerHTML = '';
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:22px';
+  regionDetails.forEach(r => {
+    const card = document.createElement('div');
+    card.className = 'chart-card';
+    const sharePct = (r.pop/8.05*100).toFixed(1);
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+        <div>
+          <div style="font-weight:700;font-size:0.95rem">${r.name}</div>
+          <div style="font-size:0.78rem;color:#64748b;font-family:'DM Mono',monospace">${r.countries} countries</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:1.5rem;font-weight:800;color:${r.color}">${r.pop.toFixed(2)}B</div>
+          <div style="font-size:0.75rem;color:#64748b">${sharePct}% of world</div>
+        </div>
+      </div>
+      <div class="progress-row" style="margin-bottom:8px">
+        <div class="progress-bar-wrap"><div class="progress-bar" style="width:${sharePct*3}%;background:${r.color}"></div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
+        <div style="background:#f8fafc;border-radius:10px;padding:10px">
+          <div style="font-size:0.7rem;color:#94a3b8;font-weight:700;text-transform:uppercase">Largest</div>
+          <div style="font-size:0.82rem;font-weight:700;margin-top:4px">${r.topCountry}</div>
+        </div>
+        <div style="background:#f8fafc;border-radius:10px;padding:10px">
+          <div style="font-size:0.7rem;color:#94a3b8;font-weight:700;text-transform:uppercase">Avg Growth</div>
+          <div style="font-size:1rem;font-weight:800;color:${r.color};margin-top:4px">+${r.growth}%</div>
+        </div>
+      </div>`;
+    grid.appendChild(card);
+  });
+  container.appendChild(grid);
+
+  // Progress bars for all regions
+  const tableCard = document.createElement('div');
+  tableCard.className = 'table-card';
+  tableCard.innerHTML = '<div class="table-header">Regional Population Comparison (2023)</div>';
+  const inner = document.createElement('div');
+  inner.style.cssText = 'padding:24px';
+  regionDetails.forEach(r => {
+    const pct = r.pop/2.361*100;
+    inner.innerHTML += `<div class="progress-row">
+      <div class="progress-label">${r.name}</div>
+      <div class="progress-bar-wrap"><div class="progress-bar" style="width:${pct}%;background:${r.color}"></div></div>
+      <div class="progress-val">${r.pop.toFixed(3)}B</div>
+    </div>`;
+  });
+  tableCard.appendChild(inner);
+  container.appendChild(tableCard);
+}
+renderRegionCards();
+
+// ══════════════════════════════════════════════
+//  DATA TABLE
+// ══════════════════════════════════════════════
+let tableFilter = { region: 'all' };
+
+function renderDataTable() {
+  const tbody = document.getElementById('data-table-body');
+  const count = document.getElementById('table-count');
+  const filtered = ALL_COUNTRIES.filter(c => tableFilter.region === 'all' || c.region === tableFilter.region);
+  count.textContent = `${filtered.length} countries shown`;
+  tbody.innerHTML = '';
+  filtered.sort((a,b) => b.p2023 - a.p2023).forEach(c => {
+    const growthColor = c.growth > 200 ? '#059669' : c.growth > 50 ? '#2563eb' : c.growth < 0 ? '#ef4444' : '#64748b';
+    const inc = c.income;
+    const icol = incomeColors[inc] || '#2563eb';
+    tbody.innerHTML += `<tr>
+      <td><strong>${c.country}</strong></td>
+      <td style="font-family:'DM Mono',monospace;color:#94a3b8">${c.code}</td>
+      <td><span style="font-size:0.75rem;font-weight:600;color:#475569">${c.region}</span></td>
+      <td><span style="background:${icol}20;color:${icol};padding:2px 7px;border-radius:10px;font-size:0.72rem;font-weight:700">${c.income}</span></td>
+      <td class="num">${c.p1990.toLocaleString()}</td>
+      <td class="num">${c.p2000.toLocaleString()}</td>
+      <td class="num">${c.p2010.toLocaleString()}</td>
+      <td class="num"><strong>${c.p2023.toLocaleString()}</strong></td>
+      <td class="num"><span style="color:${growthColor};font-weight:700">+${c.growth}%</span></td>
+    </tr>`;
+  });
+}
+renderDataTable();
+
+function filterTable(key, val, btn) {
+  tableFilter[key] = val;
+  document.querySelectorAll('#tab-data .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderDataTable();
+}
+
+function filterIncome(val, btn) {
+  currentIncomeFilter = val;
+  document.querySelectorAll('#tab-regions .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderRegionCards();
+}
+
+// ══════════════════════════════════════════════
+//  TAB NAVIGATION
+// ══════════════════════════════════════════════
+function showTab(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
